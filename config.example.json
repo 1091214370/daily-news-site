@@ -1,0 +1,102 @@
+{
+  "proxy": "http://127.0.0.1:7890",
+  "schedule_time": "10:30",
+  "topics": [
+    {
+      "name": "AI前沿",
+      "queries": [
+        "OpenAI Anthropic Google DeepMind 模型发布 最新",
+        "大模型 新发布 融资 今日",
+        "AI Agent 新进展 应用"
+      ],
+      "wechat_accounts": [
+        "机器之心",
+        "量子位",
+        "新智元",
+        "智东西",
+        "腾讯研究院",
+        "AI 博物院",
+        "AIGCRank",
+        "阿里云云栖号",
+        "APPSO",
+        "百度商业技术",
+        "哔哩哔哩技术",
+        "财联社AI daily",
+        "DeepSeek",
+        "得物技术",
+        "电手",
+        "高德技术",
+        "InfoQ",
+        "卡尔的AI沃茨",
+        "K姐研究社",
+        "MiniMax 稀宇科技",
+        "千问大模型",
+        "阮一峰的网络日志",
+        "思特沃克洞见",
+        "SegmentFault思否",
+        "腾讯技术工程",
+        "腾讯WorkBuddy",
+        "TRAE.ai",
+        "悟鸣AI",
+        "月之暗面 Kimi",
+        "36氪"
+      ],
+      "official_sites": [
+        "openai.com/blog",
+        "anthropic.com/news",
+        "ai-bot.cn/daily-ai-news 每日AI新闻聚合"
+      ]
+    },
+    {
+      "name": "能源行业产品",
+      "queries": [
+        "新能源 储能 光伏 新产品 新技术 今日",
+        "国家能源局 政策 最新",
+        "虚拟电厂 智能电网 新进展"
+      ],
+      "wechat_accounts": [
+        "北极星电力网",
+        "能源杂志",
+        "国际能源网",
+        "储能100人"
+      ],
+      "official_sites": [
+        "nea.gov.cn 国家能源局"
+      ]
+    },
+    {
+      "name": "数字孪生产品",
+      "queries": [
+        "数字孪生 新产品 新平台 发布",
+        "数字孪生城市 工业元宇宙 最新进展",
+        "BIM CIM 智慧城市 新动态"
+      ],
+      "wechat_accounts": [
+        "数字孪生体联盟",
+        "智慧城市行业动态",
+        "51WORLD",
+        "制造前沿"
+      ],
+      "official_sites": [
+        "caict.ac.cn 信通院",
+        "miit.gov.cn 工信部"
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "name": "钉钉群·前沿快讯",
+      "type": "dingtalk_flow",
+      "webhook": "https://connector.dingtalk.com/webhook/flow/YOUR_TOKEN",
+      "keyword": "1",
+      "enabled": true
+    }
+  ],
+  "model": {
+    "provider": "自定义(OpenAI兼容)",
+    "base_url": "https://api.deepseek.com/v1",
+    "api_key": "YOUR_API_KEY",
+    "model": "deepseek-chat",
+    "temperature": 0.3
+  }
+}
