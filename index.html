@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>每日前沿快讯 · 控制台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:"Microsoft YaHei",sans-serif; }
+  body { background:#f4f6fb; color:#222; }
+  header { background:linear-gradient(135deg,#4a6cf7,#7b5cf0); color:#fff; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; }
+  .btn { background:#fff; color:#4a6cf7; border:none; padding:9px 20px; border-radius:8px; font-weight:700; cursor:pointer; }
+  .btn:hover { opacity:.9; }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  nav { display:flex; gap:8px; padding:14px 24px 0; }
+  nav button { padding:8px 18px; border:none; border-radius:8px 8px 0 0; background:#e3e8f5; cursor:pointer; }
+  nav button.on { background:#fff; font-weight:700; color:#4a6cf7; }
+  main { padding:0 24px 40px; }
+  .tab { background:#fff; border-radius:0 10px 10px 10px; padding:22px; box-shadow:0 2px 12px rgba(60,80,160,.08); }
+  label { display:block; font-size:13px; color:#667; margin:14px 0 4px; }
+  input, textarea, select { width:100%; padding:9px 11px; border:1px solid #d5dbea; border-radius:7px; font-size:14px; font-family:inherit; }
+  textarea { min-height:120px; font-family:Consolas,monospace; font-size:13px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .save { margin-top:18px; background:#4a6cf7; color:#fff; }
+  .hint { font-size:12px; color:#99a; margin-top:6px; }
+  .run-card { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .run-item { border-bottom:1px solid #eef; padding:12px 4px; font-size:13px; }
+  .run-item .ok { color:#1a9c5b; font-weight:700; } .run-item .fail { color:#d94a4a; font-weight:700; }
+  .run-item pre { background:#f7f8fc; padding:10px; border-radius:6px; white-space:pre-wrap; margin-top:6px; font-size:12px; }
+  #toast { position:fixed; top:18px; right:18px; background:#222; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:.3s; }
+  #toast.show { opacity:.92; }
+  .ch-item { border:1px solid #e3e8f5; border-radius:8px; padding:14px; margin-top:12px; }
+</style>
+</head>
+<body>
+<header><h1>📰 每日前沿快讯 · 控制台</h1><button class="btn" id="runBtn" onclick="runNow()">▶ 立即运行</button></header>
+<nav>
+  <button class="on" data-t="sources" onclick="show('sources',this)">数据来源</button>
+  <button data-t="channels" onclick="show('channels',this)">推送渠道</button>
+  <button data-t="model" onclick="show('model',this)">模型</button>
+  <button data-t="runs" onclick="show('runs',this);loadRuns()">运行记录</button>
+</nav>
+<main>
+  <div class="tab" id="tab-sources">
+    <div class="row">
+      <div><label>每日定时推送时间</label><input id="schedule_time" placeholder="10:30"></div>
+      <div><label>代理（外网检索用，没有就留空）</label><input id="proxy" placeholder="http://127.0.0.1:7890"></div>
+    </div>
+    <label>数据来源（JSON：板块/搜索词/公众号/官网）</label>
+    <textarea id="topics" style="min-height:340px"></textarea>
+    <div class="hint">wechat_accounts 写公众号名称；official_sites 写官网；queries 写搜索词。改完点保存生效。</div>
+    <button class="btn save" onclick="saveCfg()">保存</button>
+  </div>
+
+  <div class="tab" id="tab-channels" style="display:none">
+    <div id="chList"></div>
+    <button class="btn save" onclick="addChannel()">＋ 添加渠道</button>
+    <button class="btn save" onclick="saveCfg()">保存</button>
+    <div class="hint">钉钉连接流推送体为 {"key": "内容"}，关键词需在群机器人设置中一致。</div>
+  </div>
+
+  <div class="tab" id="tab-model" style="display:none">
+    <label>Base URL（OpenAI 兼容接口，如 https://api.deepseek.com/v1 或 https://dashscope.aliyuncs.com/compatible-mode/v1）</label>
+    <input id="m_base">
+    <label>API Key</label>
+    <input id="m_key" type="password">
+    <div class="row">
+      <div><label>模型名</label><input id="m_model" placeholder="deepseek-chat / qwen-plus"></div>
+      <div><label>temperature</label><input id="m_temp" type="number" step="0.1" value="0.3"></div>
+    </div>
+    <button class="btn save" onclick="saveCfg()">保存</button>
+  </div>
+
+  <div class="tab" id="tab-runs" style="display:none">
+    <div class="run-card"><button class="btn save" onclick="loadRuns()">刷新</button><span class="hint">最多显示最近 30 次</span></div>
+    <div id="runList"></div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+let CFG = null;
+const $ = id => document.getElementById(id);
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function show(name, btn){
+  document.querySelectorAll('.tab').forEach(e=>e.style.display='none');
+  document.querySelectorAll('nav button').forEach(e=>e.classList.remove('on'));
+  $('tab-'+name).style.display='block'; btn.classList.add('on');
+}
+async function loadCfg(){
+  CFG = await (await fetch('/api/config')).json();
+  $('schedule_time').value = CFG.schedule_time||'10:30';
+  $('proxy').value = CFG.proxy||'';
+  $('topics').value = JSON.stringify(CFG.topics, null, 2);
+  $('m_base').value = CFG.model.base_url||'';
+  $('m_key').value = CFG.model.api_key||'';
+  $('m_model').value = CFG.model.model||'';
+  $('m_temp').value = CFG.model.temperature ?? 0.3;
+  renderChannels();
+}
+function renderChannels(){
+  $('chList').innerHTML = '';
+  (CFG.channels||[]).forEach((c,i)=>{
+    const d = document.createElement('div'); d.className='ch-item';
+    d.innerHTML = `
+      <label>名称</label><input value="${c.name||''}" onchange="CFG.channels[${i}].name=this.value">
+      <label>Webhook</label><input value="${c.webhook||''}" onchange="CFG.channels[${i}].webhook=this.value">
+      <label>关键词</label><input value="${c.keyword||'1'}" onchange="CFG.channels[${i}].keyword=this.value" style="width:120px">
+      <label style="display:inline-block;margin-left:14px"><input type="checkbox" ${c.enabled!==false?'checked':''} onchange="CFG.channels[${i}].enabled=this.checked" style="width:auto"> 启用</label>
+      <button class="btn" style="float:right" onclick="CFG.channels.splice(${i},1);renderChannels()">删除</button>`;
+    $('chList').appendChild(d);
+  });
+}
+function addChannel(){ CFG.channels.push({name:'新渠道',type:'dingtalk_flow',webhook:'',keyword:'1',enabled:true}); renderChannels(); }
+async function saveCfg(){
+  try{
+    CFG.schedule_time = $('schedule_time').value.trim();
+    CFG.proxy = $('proxy').value.trim();
+    CFG.topics = JSON.parse($('topics').value);
+    CFG.model = { provider:'自定义(OpenAI兼容)', base_url:$('m_base').value.trim(), api_key:$('m_key').value.trim(), model:$('m_model').value.trim(), temperature:parseFloat($('m_temp').value)||0.3 };
+    const r = await (await fetch('/api/config',{method:'POST',body:JSON.stringify(CFG)})).json();
+    toast(r.ok?'已保存 ✅':'保存失败：'+r.error);
+  }catch(e){ toast('格式错误：'+e.message); }
+}
+async function runNow(){
+  $('runBtn').disabled = true;
+  await fetch('/api/run',{method:'POST'});
+  toast('已触发运行，约1-2分钟后到「运行记录」查看');
+  setTimeout(()=>{ $('runBtn').disabled=false; show('runs',document.querySelector('[data-t=runs]')); loadRuns(); }, 8000);
+}
+async function loadRuns(){
+  const runs = await (await fetch('/api/runs')).json();
+  $('runList').innerHTML = runs.map(r=>`
+    <div class="run-item">
+      <span class="${r.ok?'ok':'fail'}">${r.ok?'✅ 成功':'❌ 失败'}</span>
+      <b>${r.time}</b>（${r.trigger}）采集 ${r.collected??'-'} 条
+      ${r.error?`<div style="color:#d94a4a">${r.error}</div>`:''}
+      ${r.push?`<div>推送：${r.push.map(p=>p.channel+(p.ok?'✓':'✗')).join('、')}</div>`:''}
+      ${r.preview?`<pre>${r.preview}</pre>`:''}
+    </div>`).join('') || '<div class="run-item">暂无记录</div>';
+}
+loadCfg();
+</script>
+</body>
+</html>
