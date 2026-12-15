@@ -1,4 +1,5 @@
 config.json
 runs.jsonl
+data.db
 __pycache__/
 *.pyc

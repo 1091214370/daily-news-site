@@ -1,44 +1,174 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <title>每日前沿快讯 · 控制台</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; font-family:"Microsoft YaHei",sans-serif; }
-  body { background:#f4f6fb; color:#222; }
-  header { background:linear-gradient(135deg,#4a6cf7,#7b5cf0); color:#fff; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; }
-  header h1 { font-size:18px; }
-  .btn { background:#fff; color:#4a6cf7; border:none; padding:9px 20px; border-radius:8px; font-weight:700; cursor:pointer; }
-  .btn:hover { opacity:.9; }
-  .btn:disabled { opacity:.5; cursor:wait; }
-  nav { display:flex; gap:8px; padding:14px 24px 0; }
-  nav button { padding:8px 18px; border:none; border-radius:8px 8px 0 0; background:#e3e8f5; cursor:pointer; }
-  nav button.on { background:#fff; font-weight:700; color:#4a6cf7; }
-  main { padding:0 24px 40px; }
-  .tab { background:#fff; border-radius:0 10px 10px 10px; padding:22px; box-shadow:0 2px 12px rgba(60,80,160,.08); }
-  label { display:block; font-size:13px; color:#667; margin:14px 0 4px; }
-  input, textarea, select { width:100%; padding:9px 11px; border:1px solid #d5dbea; border-radius:7px; font-size:14px; font-family:inherit; }
-  textarea { min-height:120px; font-family:Consolas,monospace; font-size:13px; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  .save { margin-top:18px; background:#4a6cf7; color:#fff; }
-  .hint { font-size:12px; color:#99a; margin-top:6px; }
-  .run-card { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
-  .run-item { border-bottom:1px solid #eef; padding:12px 4px; font-size:13px; }
-  .run-item .ok { color:#1a9c5b; font-weight:700; } .run-item .fail { color:#d94a4a; font-weight:700; }
-  .run-item pre { background:#f7f8fc; padding:10px; border-radius:6px; white-space:pre-wrap; margin-top:6px; font-size:12px; }
-  #toast { position:fixed; top:18px; right:18px; background:#222; color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:.3s; }
-  #toast.show { opacity:.92; }
-  .ch-item { border:1px solid #e3e8f5; border-radius:8px; padding:14px; margin-top:12px; }
+  :root {
+    --primary:#4a6cf7; --primary-dark:#3b58d6; --primary-light:#eef2ff;
+    --bg:#f2f4fa; --card:#fff; --text:#1f2433; --muted:#6b7385; --line:#e6eaf3;
+    --ok:#16a34a; --fail:#dc2626; --warn:#d97706;
+    --radius:12px; --shadow:0 2px 14px rgba(40,60,140,.07);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  body { background:var(--bg); color:var(--text); font-size:14px; line-height:1.5; }
+  header {
+    background:linear-gradient(120deg,#3b58d6 0%,#6d5cf0 55%,#8b5cf6 100%);
+    color:#fff; padding:20px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+    box-shadow:0 4px 18px rgba(70,90,200,.22);
+  }
+  .brand { display:flex; flex-direction:column; gap:2px; }
+  .brand h1 { font-size:19px; font-weight:700; letter-spacing:.3px; }
+  .brand span { font-size:12px; opacity:.82; }
+  .btn {
+    background:#fff; color:var(--primary); border:none; padding:9px 20px; border-radius:9px;
+    font-weight:600; font-size:14px; cursor:pointer; transition:.18s; display:inline-flex; align-items:center; gap:6px;
+  }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.14); }
+  .btn:active { transform:translateY(0); }
+  .btn:disabled { opacity:.65; cursor:not-allowed; transform:none; box-shadow:none; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-primary:hover { background:var(--primary-dark); }
+  .btn-ghost { background:#fff; color:var(--primary); border:1px solid #cdd8fb; }
+  .btn-danger { background:#fff; color:var(--fail); border:1px solid #f3caca; }
+  .btn-danger:hover { background:#fff5f5; }
+  .btn-sm { padding:6px 12px; font-size:13px; border-radius:7px; }
+  .spinner {
+    width:14px; height:14px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff;
+    border-radius:50%; animation:spin .8s linear infinite; display:none;
+  }
+  .running .spinner { display:inline-block; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  nav { display:flex; gap:6px; padding:18px 28px 0; }
+  nav button {
+    padding:10px 20px; border:none; border-radius:10px 10px 0 0; background:transparent; color:var(--muted);
+    cursor:pointer; font-size:14px; font-weight:500; transition:.15s; position:relative;
+  }
+  nav button:hover { color:var(--primary); background:#e9edfa; }
+  nav button.on { background:var(--card); color:var(--primary); font-weight:700; box-shadow:0 -2px 10px rgba(60,80,160,.06); }
+
+  main { padding:0 28px 48px; max-width:1280px; margin:0 auto; }
+  .tab {
+    background:var(--card); border-radius:0 var(--radius) var(--radius) var(--radius);
+    padding:26px 28px; box-shadow:var(--shadow);
+  }
+  label { display:block; font-size:13px; color:var(--muted); margin:16px 0 6px; font-weight:500; }
+  input, textarea, select {
+    width:100%; padding:10px 12px; border:1px solid #d7ddec; border-radius:8px; font-size:14px;
+    font-family:inherit; color:var(--text); background:#fff; transition:.15s; outline:none;
+  }
+  input:focus, textarea:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(74,108,247,.12); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .hint { font-size:12px; color:#8b93a7; margin-top:8px; }
+  .save { margin-top:20px; padding:10px 26px; }
+  .toolbar { display:flex; align-items:center; gap:12px; margin-top:16px; flex-wrap:wrap; }
+
+  /* 数据来源 */
+  .topic-item { border:1px solid var(--line); border-radius:10px; padding:18px; margin-top:16px; background:#fbfcff; }
+  .topic-head { display:flex; gap:12px; align-items:center; }
+  .topic-head .t-name { font-weight:700; font-size:15px; }
+  .topic-head .del-btn { flex:none; }
+  .line-list { display:flex; flex-direction:column; gap:8px; }
+  .line-row { display:flex; gap:8px; align-items:center; }
+  .line-row input { flex:1; }
+  .del-btn {
+    background:#fff; color:#c0392b; border:1px solid #f0caca; border-radius:7px; padding:8px 12px;
+    cursor:pointer; flex:none; transition:.15s;
+  }
+  .del-btn:hover { background:#fff5f5; }
+  .add-line {
+    background:#fff; color:var(--primary); border:1px dashed #b9c6f5; border-radius:8px;
+    padding:7px 14px; cursor:pointer; margin-top:8px; font-size:13px; transition:.15s;
+  }
+  .add-line:hover { background:#f4f6ff; border-color:var(--primary); }
+
+  /* 推送渠道 */
+  .ch-item { border:1px solid var(--line); border-radius:10px; padding:18px; margin-top:14px; background:#fbfcff; }
+  .ch-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+  .ch-head .ch-title { font-weight:700; color:#334; }
+  .switch { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); cursor:pointer; }
+  .switch input { width:auto; accent-color:var(--primary); }
+
+  /* 运行记录 */
+  .run-card { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:10px; }
+  .run-item { border-bottom:1px solid var(--line); padding:14px 4px; font-size:13px; }
+  .run-item:last-child { border-bottom:none; }
+  .run-item .ok { color:var(--ok); font-weight:700; }
+  .run-item .fail { color:var(--fail); font-weight:700; }
+  .run-item pre {
+    background:#f7f8fc; padding:12px; border-radius:8px; white-space:pre-wrap;
+    margin-top:8px; font-size:12.5px; line-height:1.7; color:#333; border:1px solid #eef0f8;
+  }
+
+  /* 历史记录 */
+  .hist-wrap { display:grid; grid-template-columns:220px 1fr; gap:24px; }
+  .hist-side { border-right:1px solid var(--line); padding-right:16px; }
+  .hist-side-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .hist-side-head b { font-size:14px; }
+  .hist-dates { max-height:68vh; overflow:auto; padding-right:4px; }
+  .hist-date { padding:11px 12px; border-radius:9px; cursor:pointer; margin-bottom:7px; border:1px solid transparent; transition:.15s; }
+  .hist-date:hover { background:#f4f6fb; }
+  .hist-date.on { background:var(--primary-light); border-color:#c7d3fb; }
+  .hist-date b { display:block; font-size:14px; margin-bottom:3px; }
+  .hist-date span { font-size:12px; color:#7c8599; line-height:1.5; display:block; }
+  .hist-section { margin-bottom:26px; }
+  .hist-section h3 { font-size:14px; margin-bottom:12px; color:#334; border-left:3px solid var(--primary); padding-left:9px; }
+  .hist-filters { display:flex; gap:10px; margin-bottom:12px; align-items:center; flex-wrap:wrap; }
+  .hist-filters select, .hist-filters input { width:auto; min-width:150px; padding:8px 11px; }
+  .hist-filters .btn { margin:0; }
+  .hist-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .hist-table th, .hist-table td { border-bottom:1px solid var(--line); padding:10px 8px; text-align:left; vertical-align:top; }
+  .hist-table th { color:var(--muted); font-weight:600; background:#fafbff; }
+  .tag { display:inline-block; background:var(--primary-light); color:var(--primary); border-radius:5px; padding:2px 8px; font-size:12px; margin-right:8px; white-space:nowrap; }
+  .hist-items { list-style:none; }
+  .hist-items li { padding:12px 6px; border-bottom:1px solid var(--line); font-size:13.5px; transition:.15s; border-radius:6px; }
+  .hist-items li:hover { background:#fafbff; }
+  .hist-items a { color:#2b4bd8; text-decoration:none; font-weight:500; }
+  .hist-items a:hover { text-decoration:underline; }
+  .hist-items .meta { color:#8b93a7; font-size:12px; margin-top:4px; }
+  .hist-empty { color:#9aa2b5; font-size:13px; padding:16px 6px; text-align:center; }
+  .hist-summary { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+  .stat {
+    background:#f7f9ff; border:1px solid #e4eafb; border-radius:9px; padding:8px 14px;
+    font-size:12.5px; color:#556; display:flex; align-items:center; gap:6px;
+  }
+  .stat b { font-size:15px; color:var(--primary); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge.ok { background:#e8f7ee; color:var(--ok); }
+  .badge.fail { background:#fdecec; color:var(--fail); }
+  .digest-box { background:#f7f8fc; padding:14px; border-radius:9px; white-space:pre-wrap; margin-top:10px; font-size:13px; line-height:1.8; border:1px solid #eef0f8; }
+  details summary { cursor:pointer; color:var(--primary); font-size:13px; margin-top:8px; outline:none; }
+
+  #toast {
+    position:fixed; top:22px; right:22px; background:#1f2433; color:#fff; padding:12px 20px;
+    border-radius:10px; opacity:0; transition:.3s; pointer-events:none; z-index:999;
+    box-shadow:0 8px 24px rgba(0,0,0,.2); font-size:13.5px; max-width:360px;
+  }
+  #toast.show { opacity:.96; }
+  @media (max-width: 820px) {
+    .row { grid-template-columns:1fr; }
+    .hist-wrap { grid-template-columns:1fr; }
+    .hist-side { border-right:none; padding-right:0; border-bottom:1px solid var(--line); padding-bottom:14px; }
+    header { padding:16px 18px; }
+    nav, main { padding-left:16px; padding-right:16px; }
+  }
 </style>
 </head>
 <body>
-<header><h1>📰 每日前沿快讯 · 控制台</h1><button class="btn" id="runBtn" onclick="runNow()">▶ 立即运行</button></header>
+<header>
+  <div class="brand">
+    <h1>每日前沿快讯 · 控制台</h1>
+    <span>AI 前沿 / 能源行业产品 / 数字孪生产品 · 每日自动采集精选推送</span>
+  </div>
+  <button class="btn" id="runBtn" onclick="runNow()"><span class="spinner"></span><span id="runBtnText">▶ 立即运行</span></button>
+</header>
 <nav>
-  <button class="on" data-t="sources" onclick="show('sources',this)">数据来源</button>
-  <button data-t="channels" onclick="show('channels',this)">推送渠道</button>
-  <button data-t="model" onclick="show('model',this)">模型</button>
-  <button data-t="runs" onclick="show('runs',this);loadRuns()">运行记录</button>
+  <button class="on" data-t="sources" onclick="showTab('sources')">数据来源</button>
+  <button data-t="channels" onclick="showTab('channels')">推送渠道</button>
+  <button data-t="model" onclick="showTab('model')">模型</button>
+  <button data-t="history" onclick="showTab('history');loadHistoryDates()">历史记录</button>
 </nav>
 <main>
   <div class="tab" id="tab-sources">
@@ -46,34 +176,51 @@
       <div><label>每日定时推送时间</label><input id="schedule_time" placeholder="10:30"></div>
       <div><label>代理（外网检索用，没有就留空）</label><input id="proxy" placeholder="http://127.0.0.1:7890"></div>
     </div>
-    <label>数据来源（JSON：板块/搜索词/公众号/官网）</label>
-    <textarea id="topics" style="min-height:340px"></textarea>
-    <div class="hint">wechat_accounts 写公众号名称；official_sites 写官网；queries 写搜索词。改完点保存生效。</div>
-    <button class="btn save" onclick="saveCfg()">保存</button>
+    <label>数据来源（板块 / 搜索词 / 公众号 / 官网）</label>
+    <div id="topicList"></div>
+    <div class="toolbar">
+      <button class="btn btn-ghost" onclick="addTopic()">＋ 添加板块</button>
+    </div>
+    <div class="hint">每个板块维护名称、搜索词、公众号名称、官网；所有来源仅采集近 24 小时内容，改完点保存生效。</div>
+    <button class="btn btn-primary save" onclick="saveCfg()">保存配置</button>
   </div>
 
   <div class="tab" id="tab-channels" style="display:none">
     <div id="chList"></div>
-    <button class="btn save" onclick="addChannel()">＋ 添加渠道</button>
-    <button class="btn save" onclick="saveCfg()">保存</button>
+    <div class="toolbar">
+      <button class="btn btn-ghost" onclick="addChannel()">＋ 添加渠道</button>
+    </div>
     <div class="hint">钉钉连接流推送体为 {"key": "内容"}，关键词需在群机器人设置中一致。</div>
+    <button class="btn btn-primary save" onclick="saveCfg()">保存配置</button>
   </div>
 
   <div class="tab" id="tab-model" style="display:none">
-    <label>Base URL（OpenAI 兼容接口，如 https://api.deepseek.com/v1 或 https://dashscope.aliyuncs.com/compatible-mode/v1）</label>
-    <input id="m_base">
+    <label>Base URL（OpenAI 兼容接口，如 https://api.deepseek.com/v1 或 https://api.moonshot.cn/v1）</label>
+    <input id="m_base" placeholder="https://api.deepseek.com/v1">
     <label>API Key</label>
-    <input id="m_key" type="password">
+    <div style="display:flex; gap:8px">
+      <input id="m_key" type="password" style="flex:1">
+      <button class="btn btn-ghost" type="button" onclick="toggleKey()">显示</button>
+    </div>
     <div class="row">
-      <div><label>模型名</label><input id="m_model" placeholder="deepseek-chat / qwen-plus"></div>
+      <div><label>模型名</label><input id="m_model" placeholder="deepseek-chat / kimi-k2"></div>
       <div><label>temperature</label><input id="m_temp" type="number" step="0.1" value="0.3"></div>
     </div>
-    <button class="btn save" onclick="saveCfg()">保存</button>
+    <div class="hint">部分模型仅支持 temperature=1，接口会报错时程序会自动去掉该参数重试。</div>
+    <button class="btn btn-primary save" onclick="saveCfg()">保存配置</button>
   </div>
 
-  <div class="tab" id="tab-runs" style="display:none">
-    <div class="run-card"><button class="btn save" onclick="loadRuns()">刷新</button><span class="hint">最多显示最近 30 次</span></div>
-    <div id="runList"></div>
+  <div class="tab" id="tab-history" style="display:none">
+    <div class="hist-wrap">
+      <div class="hist-side">
+        <div class="hist-side-head">
+          <b>历史日期</b>
+          <button class="btn btn-ghost btn-sm" onclick="loadHistoryDates()">刷新</button>
+        </div>
+        <div class="hist-dates" id="histDates"></div>
+      </div>
+      <div id="histDetail"><div class="hist-empty">加载中…</div></div>
+    </div>
   </div>
 </main>
 <div id="toast"></div>
@@ -81,63 +228,236 @@
 <script>
 let CFG = null;
 const $ = id => document.getElementById(id);
-function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
-function show(name, btn){
-  document.querySelectorAll('.tab').forEach(e=>e.style.display='none');
-  document.querySelectorAll('nav button').forEach(e=>e.classList.remove('on'));
-  $('tab-'+name).style.display='block'; btn.classList.add('on');
+function toast(m){
+  const t=$('toast'); t.textContent=m; t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
 }
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(e=>e.style.display='none');
+  document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('on', e.dataset.t===name));
+  $('tab-'+name).style.display='block';
+}
+function toggleKey(){
+  const el=$('m_key');
+  el.type = el.type==='password' ? 'text' : 'password';
+}
+
+// ---------- 配置加载/保存 ----------
 async function loadCfg(){
   CFG = await (await fetch('/api/config')).json();
   $('schedule_time').value = CFG.schedule_time||'10:30';
   $('proxy').value = CFG.proxy||'';
-  $('topics').value = JSON.stringify(CFG.topics, null, 2);
   $('m_base').value = CFG.model.base_url||'';
   $('m_key').value = CFG.model.api_key||'';
   $('m_model').value = CFG.model.model||'';
   $('m_temp').value = CFG.model.temperature ?? 0.3;
   renderChannels();
+  renderTopics();
 }
+
+function lineRow(cls, val){
+  return `<div class="line-row"><input class="${cls}" value="${esc(val||'')}"><button class="del-btn" onclick="this.parentNode.remove()">✕</button></div>`;
+}
+function renderTopics(){
+  const list = $('topicList');
+  list.innerHTML = '';
+  (CFG.topics||[]).forEach((t,i)=>{
+    const d = document.createElement('div'); d.className='topic-item';
+    d.innerHTML = `
+      <div class="topic-head">
+        <input class="t-name" placeholder="板块名称，如 AI前沿" value="${esc(t.name||'')}">
+        <button class="del-btn" onclick="removeTopic(${i})">删除板块</button>
+      </div>
+      <label>搜索词 queries</label>
+      <div class="line-list">${(t.queries||[]).map(q=>lineRow('t-query', q)).join('')}</div>
+      <button class="add-line" onclick="addLine(this,'t-query')">＋ 添加搜索词</button>
+      <label>微信公众号 wechat_accounts</label>
+      <div class="line-list">${(t.wechat_accounts||[]).map(q=>lineRow('t-wechat', q)).join('')}</div>
+      <button class="add-line" onclick="addLine(this,'t-wechat')">＋ 添加公众号</button>
+      <label>官网 official_sites</label>
+      <div class="line-list">${(t.official_sites||[]).map(q=>lineRow('t-site', q)).join('')}</div>
+      <button class="add-line" onclick="addLine(this,'t-site')">＋ 添加官网</button>`;
+    list.appendChild(d);
+  });
+}
+function readTopics(){
+  return [...document.querySelectorAll('#topicList .topic-item')].map(card=>({
+    name: card.querySelector('.t-name').value.trim(),
+    queries: [...card.querySelectorAll('.t-query')].map(i=>i.value.trim()).filter(Boolean),
+    wechat_accounts: [...card.querySelectorAll('.t-wechat')].map(i=>i.value.trim()).filter(Boolean),
+    official_sites: [...card.querySelectorAll('.t-site')].map(i=>i.value.trim()).filter(Boolean),
+  })).filter(t=>t.name);
+}
+function addLine(btn, cls){
+  const wrap = btn.previousElementSibling;
+  const row = document.createElement('div'); row.className='line-row';
+  row.innerHTML = `<input class="${cls}"><button class="del-btn" onclick="this.parentNode.remove()">✕</button>`;
+  wrap.appendChild(row);
+  row.querySelector('input').focus();
+}
+function addTopic(){
+  CFG.topics = readTopics();
+  CFG.topics.push({name:'', queries:[], wechat_accounts:[], official_sites:[]});
+  renderTopics();
+  const cards = document.querySelectorAll('#topicList .topic-item');
+  if(cards.length) cards[cards.length-1].querySelector('.t-name').focus();
+}
+function removeTopic(i){
+  if(!confirm('确定删除该板块？')) return;
+  const cur = readTopics();
+  cur.splice(i,1);
+  CFG.topics = cur;
+  renderTopics();
+}
+
 function renderChannels(){
-  $('chList').innerHTML = '';
+  const box = $('chList');
+  box.innerHTML = '';
+  if(!(CFG.channels||[]).length){ box.innerHTML = '<div class="hist-empty">暂无推送渠道，点击下方按钮添加</div>'; return; }
   (CFG.channels||[]).forEach((c,i)=>{
     const d = document.createElement('div'); d.className='ch-item';
     d.innerHTML = `
-      <label>名称</label><input value="${c.name||''}" onchange="CFG.channels[${i}].name=this.value">
-      <label>Webhook</label><input value="${c.webhook||''}" onchange="CFG.channels[${i}].webhook=this.value">
-      <label>关键词</label><input value="${c.keyword||'1'}" onchange="CFG.channels[${i}].keyword=this.value" style="width:120px">
-      <label style="display:inline-block;margin-left:14px"><input type="checkbox" ${c.enabled!==false?'checked':''} onchange="CFG.channels[${i}].enabled=this.checked" style="width:auto"> 启用</label>
-      <button class="btn" style="float:right" onclick="CFG.channels.splice(${i},1);renderChannels()">删除</button>`;
-    $('chList').appendChild(d);
+      <div class="ch-head">
+        <span class="ch-title">渠道 ${i+1}</span>
+        <button class="del-btn" onclick="CFG.channels.splice(${i},1);renderChannels()">删除</button>
+      </div>
+      <div class="row">
+        <div><label>名称</label><input value="${esc(c.name||'')}" oninput="CFG.channels[${i}].name=this.value"></div>
+        <div><label>关键词</label><input value="${esc(c.keyword||'1')}" oninput="CFG.channels[${i}].keyword=this.value"></div>
+      </div>
+      <label>Webhook</label>
+      <input value="${esc(c.webhook||'')}" oninput="CFG.channels[${i}].webhook=this.value" placeholder="https://connector.dingtalk.com/webhook/flow/...">
+      <label class="switch" style="margin-top:12px"><input type="checkbox" ${c.enabled!==false?'checked':''} onchange="CFG.channels[${i}].enabled=this.checked"> 启用该渠道</label>`;
+    box.appendChild(d);
   });
 }
 function addChannel(){ CFG.channels.push({name:'新渠道',type:'dingtalk_flow',webhook:'',keyword:'1',enabled:true}); renderChannels(); }
+
 async function saveCfg(){
   try{
     CFG.schedule_time = $('schedule_time').value.trim();
     CFG.proxy = $('proxy').value.trim();
-    CFG.topics = JSON.parse($('topics').value);
+    CFG.topics = readTopics();
     CFG.model = { provider:'自定义(OpenAI兼容)', base_url:$('m_base').value.trim(), api_key:$('m_key').value.trim(), model:$('m_model').value.trim(), temperature:parseFloat($('m_temp').value)||0.3 };
     const r = await (await fetch('/api/config',{method:'POST',body:JSON.stringify(CFG)})).json();
-    toast(r.ok?'已保存 ✅':'保存失败：'+r.error);
-  }catch(e){ toast('格式错误：'+e.message); }
+    toast(r.ok?'配置已保存':'保存失败：'+r.error);
+    if(r.ok) renderTopics();
+  }catch(e){ toast('保存失败：'+e.message); }
 }
+
+// ---------- 立即运行 ----------
 async function runNow(){
-  $('runBtn').disabled = true;
-  await fetch('/api/run',{method:'POST'});
-  toast('已触发运行，约1-2分钟后到「运行记录」查看');
-  setTimeout(()=>{ $('runBtn').disabled=false; show('runs',document.querySelector('[data-t=runs]')); loadRuns(); }, 8000);
+  const btn = $('runBtn');
+  if(btn.disabled) return;
+  btn.disabled = true; btn.classList.add('running'); $('runBtnText').textContent = '运行中…';
+  try{
+    const r = await (await fetch('/api/run',{method:'POST'})).json();
+    toast(r.msg || '已触发运行');
+  }catch(e){
+    toast('触发失败：'+e.message);
+  }
+  let ticks = 0;
+  const wait = setInterval(async ()=>{
+    ticks++;
+    try{
+      const s = await (await fetch('/api/status')).json();
+      if(!s.running || ticks > 240){
+        clearInterval(wait);
+        btn.disabled = false; btn.classList.remove('running'); $('runBtnText').textContent = '▶ 立即运行';
+        toast('运行已结束，结果见历史记录');
+        showTab('history'); loadHistoryDates();
+      }
+    }catch(e){}
+  }, 2500);
 }
-async function loadRuns(){
-  const runs = await (await fetch('/api/runs')).json();
-  $('runList').innerHTML = runs.map(r=>`
+
+// ---------- 历史记录 ----------
+let HIST = { date: '', data: null, topic: '', q: '' };
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function loadHistoryDates(){
+  const dates = await (await fetch('/api/history/dates')).json();
+  const box = $('histDates');
+  if(!dates.length){
+    box.innerHTML = '<div class="hist-empty">暂无历史记录</div>';
+    $('histDetail').innerHTML = '<div class="hist-empty">点击右上角「立即运行」后，这里会按日期展示每日数据记录</div>';
+    return;
+  }
+  if(!HIST.date || !dates.some(d=>d.date===HIST.date)) HIST.date = dates[0].date;
+  box.innerHTML = dates.map(d=>`
+    <div class="hist-date ${d.date===HIST.date?'on':''}" onclick="selectHistDate('${d.date}')">
+      <b>${d.date}</b>
+      <span>${d.runs} 次运行 · 拉取 ${d.items} 条 · 推送 ${d.pushes}</span>
+    </div>`).join('');
+  loadHistDetail();
+}
+function selectHistDate(d){
+  HIST.date = d; HIST.topic = ''; HIST.q = '';
+  document.querySelectorAll('.hist-date').forEach(e=>e.classList.toggle('on', e.querySelector('b').textContent===d));
+  loadHistDetail();
+}
+async function loadHistDetail(){
+  if(!HIST.date) return;
+  $('histDetail').innerHTML = '<div class="hist-empty">加载中…</div>';
+  const p = new URLSearchParams({date: HIST.date});
+  if(HIST.topic) p.set('topic', HIST.topic);
+  if(HIST.q) p.set('q', HIST.q);
+  HIST.data = await (await fetch('/api/history?'+p.toString())).json();
+  renderHistDetail();
+}
+function renderHistDetail(){
+  const d = HIST.data; if(!d) return;
+  const runs = d.runs||[], items = d.items||[], pushes = d.pushes||[];
+  const topicOpts = (d.topics||[]).map(t=>`<option value="${esc(t)}" ${t===HIST.topic?'selected':''}>${esc(t)}</option>`).join('');
+  const runsHtml = runs.length ? runs.map(r=>`
     <div class="run-item">
-      <span class="${r.ok?'ok':'fail'}">${r.ok?'✅ 成功':'❌ 失败'}</span>
-      <b>${r.time}</b>（${r.trigger}）采集 ${r.collected??'-'} 条
-      ${r.error?`<div style="color:#d94a4a">${r.error}</div>`:''}
-      ${r.push?`<div>推送：${r.push.map(p=>p.channel+(p.ok?'✓':'✗')).join('、')}</div>`:''}
-      ${r.preview?`<pre>${r.preview}</pre>`:''}
-    </div>`).join('') || '<div class="run-item">暂无记录</div>';
+      <span class="badge ${r.ok?'ok':'fail'}">${r.ok?'成功':'失败'}</span>
+      <b style="margin-left:6px">${esc(r.time)}</b>
+      <span style="color:#889">（${esc(r.trigger)}）</span> 采集 ${r.collected??'-'} 条 · 摘要 ${r.digest_len??'-'} 字
+      ${r.error?`<div style="color:#dc2626;margin-top:6px">${esc(r.error)}</div>`:''}
+      ${r.digest?`<details style="margin-top:8px"><summary>查看完整快讯内容</summary><div class="digest-box">${esc(r.digest)}</div></details>`:''}
+    </div>`).join('') : '<div class="hist-empty">当日无运行记录</div>';
+  const pushesHtml = pushes.length ? `
+    <table class="hist-table">
+      <thead><tr><th>时间</th><th>渠道</th><th>结果</th><th>返回详情</th></tr></thead>
+      <tbody>${pushes.map(p=>`
+        <tr>
+          <td>${esc(p.time||'')}</td>
+          <td>${esc(p.channel||'')}</td>
+          <td><span class="badge ${p.ok?'ok':'fail'}">${p.ok?'成功':'失败'}</span></td>
+          <td style="color:#667">${esc(p.detail||'')}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>` : '<div class="hist-empty">当日无推送记录</div>';
+  const itemsHtml = items.length ? `
+    <ul class="hist-items">${items.map(it=>`
+      <li>
+        <span class="tag">${esc(it.topic||'未分类')}</span>
+        <a href="${esc(it.url||'#')}" target="_blank" rel="noopener">${esc(it.title||'')}</a>
+        <div class="meta">来源：${esc(it.source||'-')}</div>
+      </li>`).join('')}
+    </ul>` : '<div class="hist-empty">当日无拉取数据</div>';
+  $('histDetail').innerHTML = `
+    <div class="hist-summary">
+      <div class="stat">📅 <b>${esc(d.date)}</b></div>
+      <div class="stat">运行 <b>${runs.length}</b> 次</div>
+      <div class="stat">拉取数据 <b>${items.length}</b> 条</div>
+      <div class="stat">推送 <b>${pushes.length}</b> 次</div>
+    </div>
+    <div class="hist-section"><h3>运行记录</h3>${runsHtml}</div>
+    <div class="hist-section"><h3>推送记录</h3>${pushesHtml}</div>
+    <div class="hist-section">
+      <h3>拉取数据（${items.length} 条）</h3>
+      <div class="hist-filters">
+        <select id="histTopic" onchange="HIST.topic=this.value;loadHistDetail()">
+          <option value="">全部板块</option>${topicOpts}
+        </select>
+        <input id="histQ" placeholder="搜索标题 / 来源" value="${esc(HIST.q)}" onkeydown="if(event.key==='Enter'){HIST.q=this.value.trim();loadHistDetail()}">
+        <button class="btn btn-primary btn-sm" onclick="HIST.q=$('histQ').value.trim();loadHistDetail()">筛选</button>
+        <button class="btn btn-ghost btn-sm" onclick="HIST.topic='';HIST.q='';loadHistDetail()">重置</button>
+      </div>
+      ${itemsHtml}
+    </div>`;
 }
 loadCfg();
 </script>
