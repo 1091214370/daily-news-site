@@ -5,6 +5,7 @@
 """
 import json, os, re, ssl, sqlite3, threading, time, urllib.request, urllib.parse, urllib.error, datetime, gzip, zlib, http.cookiejar
 import html as htmllib
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -179,6 +180,32 @@ def _decode_body(resp):
         except Exception: pass
     return raw
 
+def _decode_bytes(raw, headers=None):
+    """按响应头/HTML meta 声明编码解码，未声明时依次尝试 utf-8、gb18030"""
+    ctype = ""
+    if headers is not None:
+        try:
+            ctype = headers.get("Content-Type") or ""
+        except Exception:
+            ctype = ""
+    m = re.search(r'charset=([\w\-]+)', ctype, re.I)
+    enc = m.group(1) if m else None
+    if not enc:
+        head = raw[:4096].decode("latin-1", "ignore")
+        mm = re.search(r'charset=["\']?([\w\-]+)', head, re.I)
+        if mm:
+            enc = mm.group(1)
+    tried = []
+    for e in ([enc] if enc else []) + ["utf-8", "gb18030"]:
+        if not e or e.lower() in tried:
+            continue
+        tried.append(e.lower())
+        try:
+            return raw.decode(e)
+        except Exception:
+            continue
+    return raw.decode("utf-8", "replace")
+
 def http_get(url, proxy=None, timeout=25):
     req = urllib.request.Request(url, headers={
         "User-Agent": _UA,
@@ -187,7 +214,8 @@ def http_get(url, proxy=None, timeout=25):
         "Accept-Encoding": "gzip, deflate",
     })
     opener = _build_opener(proxy)
-    return _decode_body(_open(opener, req, timeout=timeout, proxy=proxy)).decode("utf-8", "replace")
+    resp = _open(opener, req, timeout=timeout, proxy=proxy)
+    return _decode_bytes(_decode_body(resp), resp.headers)
 
 # ---------- 百度搜索（带 Cookie 会话，避免触发安全验证） ----------
 _baidu_lock = threading.Lock()
@@ -557,7 +585,7 @@ def fetch_aibot(cfg):
             if d not in allowed:
                 continue
             for mm in re.finditer(r'<h2[^>]*>\s*<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', parts[i + 1], re.S):
-                url = mm.group(1)
+                url = htmllib.unescape(mm.group(1))
                 title = re.sub(r"<[^>]+>", "", htmllib.unescape(mm.group(2))).strip()
                 if title:
                     items.append({"topic": "AI前沿", "title": title, "url": url, "source": "ai-bot.cn"})
@@ -602,24 +630,47 @@ def collect(cfg):
     log(f"采集合计 {len(out)} 条（近{fresh_hours}小时，去重后）")
     return out
 
+# ---------- 文章正文抓取 ----------
+def _html_to_text(html):
+    """从 HTML 中提取可读正文文本"""
+    if not html:
+        return ""
+    html = re.sub(r'<!--.*?-->', ' ', html, flags=re.S)
+    html = re.sub(r'<(script|style|noscript|svg|iframe|template)[^>]*>.*?</\1>', ' ', html, flags=re.S | re.I)
+    # 优先定位正文容器（微信文章 / 常见语义标签）
+    m = re.search(r'<(?:div|section)[^>]*(?:id="js_content"|class="[^"]*(?:rich_media_content|article-content|article_content|post-content|content-body|entry-content)[^"]*")[^>]*>', html, re.I)
+    if m:
+        html = html[m.end():m.end() + 200000]
+    else:
+        m = re.search(r'<article[^>]*>(.*?)</article>', html, re.S | re.I)
+        if m and len(m.group(1)) > 200:
+            html = m.group(1)
+        else:
+            m = re.search(r'<body[^>]*>(.*?)</body>', html, re.S | re.I)
+            if m:
+                html = m.group(1)
+    html = re.sub(r'</?(p|div|br|li|h[1-6]|tr|section|article|blockquote|pre)[^>]*>', '\n', html, flags=re.I)
+    text = re.sub(r'<[^>]+>', ' ', html)
+    text = htmllib.unescape(text)
+    lines, out = [], []
+    for ln in text.split('\n'):
+        ln = re.sub(r'\s+', ' ', ln).strip()
+        if len(ln) >= 6 and (not out or out[-1] != ln):
+            out.append(ln)
+    return "\n".join(out)
+
+def fetch_article_text(url, proxy=None, max_chars=1500):
+    """抓取文章页并提取正文（最多 max_chars 字），失败返回空串"""
+    try:
+        html = http_get(url, proxy, timeout=20)
+        return _html_to_text(html)[:max_chars]
+    except Exception as e:
+        log(f"抓取正文失败[{str(url)[:50]}]:", str(e)[:100])
+        return ""
+
 # ---------- 模型 ----------
-def summarize(cfg, items):
+def _ask_model(cfg, prompt):
     mc = cfg["model"]
-    today = datetime.date.today().strftime("%m月%d日")
-    listing = "\n".join(f"- [{it['topic']}] {it['title']}（{it['source']}）{it['url']}" for it in items[:60])
-    prompt = f"""你是资讯编辑。从以下候选文章中，按三个板块（AI前沿、能源行业产品、数字孪生产品）各精选4-6条最有价值的（优先新产品/新技术/新政策/新模型/新融资，剔除营销号和标题党），输出中文快讯，格式严格如下：
-
-每日前沿快讯（{today}）
-
-【板块名】
-1. 标题 — 来源名
-   一句话摘要（40字内）
-   链接
-
-结尾一句简评。最后一行脚注「—— 关键词：1」。标题前不加任何emoji或前缀字符。不要多余的话，禁止编造链接。
-
-候选文章：
-{listing}"""
     proxy = cfg.get("proxy")
     payload = {
         "model": mc["model"],
@@ -655,6 +706,127 @@ def _model_chat(mc, payload, proxy=None):
         except Exception:
             detail = ""
         raise RuntimeError(f"模型接口 HTTP {e.code}: {detail[:300]}")
+
+def _selection_prompt(items, topics):
+    lines = []
+    for i, it in enumerate(items[:60]):
+        lines.append(f"[{i}] [{it.get('topic','')}] {it.get('title','')}（{it.get('source','')}）")
+    topics_str = "、".join(topics)
+    return f"""你是资深资讯编辑。请从下列候选文章中，为每个板块精选 4-6 条最有价值的文章。
+筛选标准：优先新产品、新技术、新政策、新模型、新融资、重要数据与行业趋势；剔除招聘、活动报名、广告营销号、标题党和与板块无关的内容。
+板块列表：{topics_str}
+
+只输出严格的 JSON（不要 markdown 代码块、不要任何解释），格式为：
+{{"板块名": [候选编号, 候选编号]}}
+
+候选文章：
+""" + "\n".join(lines)
+
+def _parse_selection(text, items, topics):
+    sel = {}
+    t = re.sub(r'^```(?:json)?\s*|\s*```$', '', (text or "").strip(), flags=re.M).strip()
+    m = re.search(r'\{.*\}', t, re.S)
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            if isinstance(data, dict):
+                for name, arr in data.items():
+                    if not isinstance(arr, list):
+                        continue
+                    idxs = []
+                    for x in arr:
+                        if isinstance(x, bool):
+                            continue
+                        if isinstance(x, int):
+                            idxs.append(x)
+                        elif isinstance(x, str) and x.strip().isdigit():
+                            idxs.append(int(x.strip()))
+                        elif isinstance(x, dict):
+                            for k in ("i", "index", "id", "idx"):
+                                if isinstance(x.get(k), int):
+                                    idxs.append(x[k])
+                                    break
+                    sel[name] = [i for i in idxs if 0 <= i < len(items)]
+        except Exception as e:
+            log("候选筛选 JSON 解析失败:", str(e)[:100])
+    for name in topics:
+        got = sel.get(name) or []
+        if not got:
+            got = [i for i, it in enumerate(items[:60]) if it.get("topic") == name][:4]
+        sel[name] = got[:6]
+    return sel
+
+def summarize(cfg, items):
+    topics = [t["name"] for t in cfg.get("topics", []) if t.get("name")]
+    if not topics:
+        topics = sorted({it.get("topic") for it in items if it.get("topic")})
+    today = datetime.date.today().strftime("%m月%d日")
+    proxy = cfg.get("proxy")
+
+    # 第一步：模型从候选标题中精选各板块文章
+    try:
+        sel_text = _ask_model(cfg, _selection_prompt(items, topics))
+        sel = _parse_selection(sel_text, items, topics)
+    except Exception as e:
+        log("候选筛选失败，使用默认候选:", str(e)[:150])
+        sel = {name: [i for i, it in enumerate(items[:60]) if it.get("topic") == name][:4] for name in topics}
+
+    picked, seen = [], set()
+    for name in topics:
+        for idx in sel.get(name, []):
+            if idx in seen:
+                continue
+            seen.add(idx)
+            it = items[idx]
+            picked.append({"topic": name, "title": it.get("title", ""), "source": it.get("source", ""), "url": it.get("url", ""), "content": ""})
+    log(f"精选 {len(picked)} 篇，开始抓取正文")
+
+    # 第二步：并发抓取精选文章正文，供模型写出有信息量的摘要
+    if picked:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            texts = list(ex.map(lambda x: fetch_article_text(x["url"], proxy, 1500), picked))
+        for it, txt in zip(picked, texts):
+            it["content"] = txt
+    ok_cnt = sum(1 for it in picked if it["content"])
+    log(f"正文抓取成功 {ok_cnt}/{len(picked)} 篇")
+
+    # 第三步：基于标题 + 正文节选生成快讯
+    blocks = []
+    for name in topics:
+        group = [it for it in picked if it["topic"] == name]
+        if not group:
+            continue
+        blocks.append(f"【{name}】")
+        for j, it in enumerate(group, 1):
+            content = it["content"] if it["content"] else "（正文抓取失败，请仅依据标题谨慎概括，不要编造细节）"
+            blocks.append(
+                f"{j}. 标题：{it['title']}\n"
+                f"   来源：{it['source']}\n"
+                f"   链接：{it['url']}\n"
+                f"   正文节选：\n{content}\n"
+            )
+    material = "\n".join(blocks)
+    prompt = f"""你是资深资讯编辑。请根据下面已精选文章的标题和正文节选，撰写一份中文每日快讯。
+
+格式严格如下：
+每日前沿快讯（{today}）
+
+【板块名】
+1. 标题 — 来源名
+   摘要：2-3 句话，80-130 字，讲清楚"发生了什么、关键数据/技术要点/产品能力、影响或看点"，必须基于正文事实提炼，不要空泛复述标题，不要编造未出现的信息
+   链接
+
+要求：
+- 每个板块保留上面给出的文章，板块顺序和文章顺序不变；标题前不加任何 emoji 或前缀字符
+- 摘要要真正起到概括作用，信息密度高，避免"推出新模型""引发关注"这类空话；正文缺失时可依据标题谨慎概括
+- 链接必须原样使用给出的链接，禁止编造或改写链接
+- 全部文章写完后，结尾写一句对当天整体趋势的简评
+- 最后一行固定为：—— 关键词：1
+- 不要输出任何额外说明或 markdown 标记
+
+精选文章及正文节选：
+{material}"""
+    return _ask_model(cfg, prompt)
 
 # ---------- 推送 ----------
 def push(cfg, text):
