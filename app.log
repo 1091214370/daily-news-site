@@ -1,0 +1,12 @@
+[15:34:42] 站点启动: http://127.0.0.1:8890
+Traceback (most recent call last):
+  File "/Users/xch/Desktop/daily-news-site/app.py", line 974, in <module>
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/socketserver.py", line 457, in __init__
+    self.server_bind()
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/http/server.py", line 136, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/socketserver.py", line 473, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 48] Address already in use

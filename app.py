@@ -884,11 +884,22 @@ def do_run(trigger="手动"):
         record(run)
         run_lock.release()
 
+def _norm_schedule_time(value, default="10:30"):
+    """把配置里的 HH:MM 规范成两位数格式（如 9:00 -> 09:00），避免与 strftime('%H:%M') 永远不相等"""
+    try:
+        parts = str(value or "").strip().split(":")
+        h, m = int(parts[0]), int(parts[1])
+        if 0 <= h <= 23 and 0 <= m <= 59:
+            return f"{h:02d}:{m:02d}"
+    except Exception:
+        pass
+    return default
+
 def scheduler():
     while True:
         try:
             cfg = load_config()
-            t = cfg.get("schedule_time", "10:30")
+            t = _norm_schedule_time(cfg.get("schedule_time", "10:30"))
             now = datetime.datetime.now().strftime("%H:%M")
             if now == t:
                 log("定时触发", t)
